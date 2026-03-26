@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bulb Onion Supply Chain Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Bulb Onion Supply Chain Monitor</p>
+        <h1>Track every handoff from small-scale farmer to final market.</h1>
+        <p class="hero-text">
+          A field-to-market operations board for bulb onion movement, post-harvest condition,
+          pricing pressure, and fulfillment risk across the supply chain.
+        </p>
+      </div>
+      <div class="hero-metrics" id="hero-metrics"></div>
+    </header>
+
+    <main class="dashboard">
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Control Desk</p>
+            <h2>Update live supply chain inputs</h2>
+          </div>
+        </div>
+        <form class="control-form" id="control-form">
+          <label class="field">
+            <span class="field-label">Season status</span>
+            <input type="text" id="season-input" name="seasonStatus">
+          </label>
+          <label class="field">
+            <span class="field-label">Participating farmers</span>
+            <input type="number" id="farmers-input" name="participatingFarmers" min="0" step="1">
+          </label>
+          <label class="field">
+            <span class="field-label">Monitored volume (tonnes)</span>
+            <input type="number" id="flow-input" name="monitoredTonnes" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Post-harvest loss rate (%)</span>
+            <input type="number" id="loss-input" name="lossRate" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Farmer share of retail value (%)</span>
+            <input type="number" id="share-input" name="farmerShare" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Storage humidity (%)</span>
+            <input type="number" id="humidity-input" name="storageHumidity" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Collection crate use (%)</span>
+            <input type="number" id="crate-input" name="crateUtilization" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Transit delay (hours)</span>
+            <input type="number" id="delay-input" name="transitDelayHours" min="0" step="0.1">
+          </label>
+          <label class="field">
+            <span class="field-label">Farm-gate price ($/kg)</span>
+            <input type="number" id="farm-price-input" name="farmGatePrice" min="0" step="0.01">
+          </label>
+          <label class="field">
+            <span class="field-label">Wholesale price ($/kg)</span>
+            <input type="number" id="wholesale-price-input" name="wholesalePrice" min="0" step="0.01">
+          </label>
+          <label class="field">
+            <span class="field-label">Retail price ($/kg)</span>
+            <input type="number" id="retail-price-input" name="retailPrice" min="0" step="0.01">
+          </label>
+          <label class="field">
+            <span class="field-label">Stock cover (days)</span>
+            <input type="number" id="stock-cover-input" name="stockCoverDays" min="0" step="0.1">
+          </label>
+          <label class="field field-wide">
+            <span class="field-label">7-day price trend ($/kg, comma separated)</span>
+            <textarea id="price-trend-input" name="priceTrend" rows="3"></textarea>
+          </label>
+          <label class="field field-wide">
+            <span class="field-label">7-day loss trend (%, comma separated)</span>
+            <textarea id="loss-trend-input" name="lossTrend" rows="3"></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="button button-primary">Save monitor state</button>
+            <button type="button" class="button button-secondary" id="reset-button">Reset defaults</button>
+          </div>
+          <p class="form-note" id="save-status">Changes save in this browser using local storage.</p>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">CSV Reports</p>
+            <h2>Download operational data</h2>
+          </div>
+        </div>
+        <div class="export-actions">
+          <button type="button" class="button button-primary" id="export-summary-button">Export summary CSV</button>
+          <button type="button" class="button button-secondary" id="export-farmers-button">Export farmers CSV</button>
+          <button type="button" class="button button-secondary" id="export-coops-button">Export co-ops CSV</button>
+        </div>
+        <p class="form-note" id="export-status">Exports use the current saved records and monitor values.</p>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Route View</p>
+            <h2>Map-style flow corridor</h2>
+          </div>
+        </div>
+        <div class="route-map" id="route-map"></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Live Chain View</p>
+            <h2>Flow from production to market</h2>
+          </div>
+          <div class="pill-group">
+            <span class="pill success" id="season-pill"></span>
+            <span class="pill warning" id="risk-pill"></span>
+          </div>
+        </div>
+        <div class="journey-track" id="journey-track"></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Records</p>
+            <h2>Farmer and co-op monitoring</h2>
+          </div>
+        </div>
+        <div class="records-grid">
+          <article class="record-panel">
+            <div class="record-head">
+              <div>
+                <h3>Farmer records</h3>
+                <p>Capture farm-level supply, quality, and destination.</p>
+              </div>
+            </div>
+            <form class="record-form" id="farmer-form">
+              <label class="field">
+                <span class="field-label">Farmer name</span>
+                <input type="text" name="name" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Village</span>
+                <input type="text" name="village" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Volume (t)</span>
+                <input type="number" name="volumeTonnes" min="0" step="0.1" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Quality grade</span>
+                <select name="grade">
+                  <option>Grade A</option>
+                  <option>Grade B</option>
+                  <option>Mixed</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Price ($/kg)</span>
+                <input type="number" name="farmGatePrice" min="0" step="0.01" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Destination co-op</span>
+                <input type="text" name="coop" required>
+              </label>
+              <button type="submit" class="button button-primary">Add farmer record</button>
+            </form>
+            <div class="table-wrap">
+              <table class="records-table">
+                <thead>
+                  <tr>
+                    <th>Farmer</th>
+                    <th>Village</th>
+                    <th>Volume</th>
+                    <th>Grade</th>
+                    <th>Price</th>
+                    <th>Co-op</th>
+                  </tr>
+                </thead>
+                <tbody id="farmers-table-body"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="record-panel">
+            <div class="record-head">
+              <div>
+                <h3>Co-op records</h3>
+                <p>Track aggregation, storage, and market destination by co-op.</p>
+              </div>
+            </div>
+            <form class="record-form" id="coop-form">
+              <label class="field">
+                <span class="field-label">Co-op name</span>
+                <input type="text" name="name" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Hub location</span>
+                <input type="text" name="hub" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Member farmers</span>
+                <input type="number" name="memberCount" min="0" step="1" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Stored volume (t)</span>
+                <input type="number" name="storedTonnes" min="0" step="0.1" required>
+              </label>
+              <label class="field">
+                <span class="field-label">Storage status</span>
+                <select name="storageStatus">
+                  <option>Stable</option>
+                  <option>Watch</option>
+                  <option>Critical</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">Final market</span>
+                <input type="text" name="market" required>
+              </label>
+              <button type="submit" class="button button-primary">Add co-op record</button>
+            </form>
+            <div class="table-wrap">
+              <table class="records-table">
+                <thead>
+                  <tr>
+                    <th>Co-op</th>
+                    <th>Hub</th>
+                    <th>Members</th>
+                    <th>Stored</th>
+                    <th>Status</th>
+                    <th>Market</th>
+                  </tr>
+                </thead>
+                <tbody id="coops-table-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Operational Alerts</p>
+            <h2>Immediate action queue</h2>
+          </div>
+        </div>
+        <div class="alerts-list" id="alerts-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Market Signals</p>
+            <h2>Wholesale and retail outlook</h2>
+          </div>
+        </div>
+        <div class="market-grid" id="market-grid"></div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Trend Watch</p>
+            <h2>Price and loss movement</h2>
+          </div>
+        </div>
+        <div class="chart-grid">
+          <article class="chart-card">
+            <div class="chart-head">
+              <h3>Price trend</h3>
+              <p>Farm gate to final market</p>
+            </div>
+            <div id="price-chart"></div>
+          </article>
+          <article class="chart-card">
+            <div class="chart-head">
+              <h3>Loss trend</h3>
+              <p>Seven-day post-harvest loss pattern</p>
+            </div>
+            <div id="loss-chart"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Stage Monitoring</p>
+            <h2>Performance by supply chain segment</h2>
+          </div>
+        </div>
+        <div class="stage-grid" id="stage-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Load Watch</p>
+            <h2>Current onion shipments</h2>
+          </div>
+        </div>
+        <div class="shipment-list" id="shipment-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <p class="section-label">Recommended Moves</p>
+            <h2>Next interventions</h2>
+          </div>
+        </div>
+        <div class="actions-list" id="actions-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
